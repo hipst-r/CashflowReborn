@@ -1,0 +1,10 @@
+# Local player progress, logs and generated reports must never be committed.
+data/
+
+*.log
+crash.log
+selftest.txt
+
+# Windows shell junk
+Thumbs.db
+desktop.ini
