@@ -132,6 +132,66 @@ namespace CashflowReborn3D
             0, 1, 5, 2, 3, 4, 0, 1, 5, 2, 3, 4
         };
 
+        // Every animated generator gets its own two-colour shimmer palette.
+        // Types 0-5 are kept only to keep the arrays aligned; they stay static.
+        public static readonly Color[] ShimmerPaletteA = new Color[]
+        {
+            Color.FromRgb(178,225,212), Color.FromRgb(120,235,130),
+            Color.FromRgb(135,232,255), Color.FromRgb(208,168,255),
+            Color.FromRgb(255,150,200), Color.FromRgb(255,235,135),
+            Color.FromRgb(120,100,255), Color.FromRgb(255,90,90),
+            Color.FromRgb(255,80,160), Color.FromRgb(80,255,170),
+            Color.FromRgb(90,150,255), Color.FromRgb(255,200,100),
+            Color.FromRgb(150,230,255), Color.FromRgb(180,110,255),
+            Color.FromRgb(60,70,150), Color.FromRgb(255,170,70),
+            Color.FromRgb(255,120,200), Color.FromRgb(80,255,210),
+            Color.FromRgb(200,255,110), Color.FromRgb(255,245,180),
+            Color.FromRgb(255,100,255), Color.FromRgb(80,240,255),
+            Color.FromRgb(255,190,90), Color.FromRgb(255,255,255)
+        };
+
+        public static readonly Color[] ShimmerPaletteB = new Color[]
+        {
+            Color.FromRgb(178,225,212), Color.FromRgb(120,235,130),
+            Color.FromRgb(135,232,255), Color.FromRgb(208,168,255),
+            Color.FromRgb(255,150,200), Color.FromRgb(255,235,135),
+            Color.FromRgb(210,170,255), Color.FromRgb(255,220,120),
+            Color.FromRgb(80,220,255), Color.FromRgb(120,180,255),
+            Color.FromRgb(180,230,255), Color.FromRgb(255,120,200),
+            Color.FromRgb(255,255,255), Color.FromRgb(255,140,220),
+            Color.FromRgb(130,120,220), Color.FromRgb(255,230,120),
+            Color.FromRgb(160,140,255), Color.FromRgb(120,200,255),
+            Color.FromRgb(110,255,170), Color.FromRgb(255,200,120),
+            Color.FromRgb(120,220,255), Color.FromRgb(120,130,255),
+            Color.FromRgb(200,120,255), Color.FromRgb(255,240,180)
+        };
+
+        // Particle personality: size, spin speed and drift multiplier are
+        // different for every type starting with Andromeda (index 6).
+        public static readonly double[] ParticleScaleByType = new double[]
+        {
+            1.00, 1.00, 1.00, 1.00, 1.00, 1.00,
+            0.95, 1.15, 1.05, 0.90, 1.10, 1.20,
+            0.85, 1.05, 0.80, 1.15, 1.00, 1.25,
+            0.95, 1.10, 1.30, 0.90, 1.05, 1.35
+        };
+
+        public static readonly double[] ParticleSpinByType = new double[]
+        {
+            9, 9, 9, 9, 9, 9,
+            9, 14, 11, 7, 16, 12,
+            18, 8, 5, 15, 10, 20,
+            6, 13, 22, 7, 17, 25
+        };
+
+        public static readonly double[] ParticleDriftByType = new double[]
+        {
+            1.00, 1.00, 1.00, 1.00, 1.00, 1.00,
+            1.00, 1.20, 0.90, 0.80, 1.30, 1.10,
+            1.40, 0.95, 0.70, 1.25, 1.00, 1.50,
+            0.85, 1.15, 1.60, 0.75, 1.35, 1.70
+        };
+
         // Smooth RGB shimmer for the spectrum generator.
         public static Color Gradient(int type, double phase)
         {

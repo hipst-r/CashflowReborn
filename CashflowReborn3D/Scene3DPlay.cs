@@ -256,6 +256,24 @@ namespace CashflowReborn3D
             return GenTypes.ShapeByType[type];
         }
 
+        private static double ParticleScale(int type)
+        {
+            if (type < 0 || type >= GenTypes.ParticleScaleByType.Length) return 1.0;
+            return GenTypes.ParticleScaleByType[type];
+        }
+
+        private static double ParticleSpin(int type)
+        {
+            if (type < 0 || type >= GenTypes.ParticleSpinByType.Length) return 9.0;
+            return GenTypes.ParticleSpinByType[type];
+        }
+
+        private static double ParticleDrift(int type)
+        {
+            if (type < 0 || type >= GenTypes.ParticleDriftByType.Length) return 1.0;
+            return GenTypes.ParticleDriftByType[type];
+        }
+
         private BitmapImage SpriteImage(int sprite)
         {
             BitmapImage image;
@@ -420,43 +438,54 @@ namespace CashflowReborn3D
         }
 
         // Themed shimmer. Only types >= 6 ever reach this method; the first six
-        // generators keep their plain cube colour forever.
+        // generators keep their plain cube colour forever. Each animated type
+        // blends its own two colours, with a different waveform and speed.
         private static Color ShimmerColor(int type, double t)
         {
-            if (type < 0 || type >= GenTypes.GlowByType.Length) return Colors.White;
-            Color baseColor = GenTypes.GlowByType[type];
+            if (type < 0 || type >= GenTypes.ShimmerPaletteA.Length) return Colors.White;
+
+            // Spectrum keeps its full rainbow; every other type has its own pair.
+            if (type == 8) return GenTypes.Gradient(type, t * 2.2);
+
+            Color a = GenTypes.ShimmerPaletteA[type];
+            Color b = GenTypes.ShimmerPaletteB[type];
             int style = type < GenTypes.ShimmerStyleByType.Length
                         ? GenTypes.ShimmerStyleByType[type] : 0;
-            double speed = 1.0 + (type % 4) * 0.22;
-            double p = t * speed + type * 0.37;
+            double speed = 0.85 + (type % 6) * 0.17;
+            double p = t * speed + type * 0.41;
+            double wave;
 
             switch (style)
             {
                 case 0:
-                    return Lighten(baseColor, 0.12 + 0.26 * (0.5 + 0.5 * Math.Sin(p * 1.3)));
+                    wave = 0.5 + 0.5 * Math.Sin(p * 1.3);
+                    break;
                 case 1:
                     {
                         double v = 0.5 + 0.5 * Math.Sin(p * 4.1);
-                        return Lighten(baseColor, 0.08 + 0.55 * v * v * v);
+                        wave = v * v * v;
+                        break;
                     }
                 case 2:
-                    return MixColor(baseColor, Lighten(baseColor, 0.70),
-                                    0.5 + 0.5 * Math.Sin(p * 2.3));
+                    wave = 0.5 + 0.5 * Math.Sin(p * 2.3);
+                    break;
                 case 3:
                     {
                         int step = ((int)Math.Floor(p * 3.2)) % 3;
-                        return step == 0 ? Lighten(baseColor, 0.50)
-                             : step == 1 ? baseColor : Lighten(baseColor, 0.20);
+                        wave = step == 0 ? 0.92 : step == 1 ? 0.35 : 0.62;
+                        break;
                     }
                 case 4:
-                    return MixColor(baseColor, Colors.White,
-                                    0.12 + 0.42 * (0.5 + 0.5 * Math.Sin(p * 1.9)));
+                    wave = 0.15 + 0.70 * (0.5 + 0.5 * Math.Sin(p * 1.9));
+                    break;
                 case 5:
-                    return MixColor(baseColor, ShiftChannels(baseColor),
-                                    0.40 + 0.35 * Math.Sin(p * 1.7));
+                    wave = 0.5 + 0.35 * Math.Sin(p * 1.7);
+                    break;
                 default:
-                    return GenTypes.Gradient(type, p * 2.2);
+                    wave = 0.5 + 0.5 * Math.Sin(p * 2.0);
+                    break;
             }
+            return MixColor(a, b, wave);
         }
 
         private void PlaceAroundCube(double baseX, double baseZ, out double x, out double y, out double z)
@@ -494,7 +523,7 @@ namespace CashflowReborn3D
             }
         }
 
-        private void SetDrift(double baseX, double baseZ, double x, double z, bool burst,
+        private void SetDrift(double baseX, double baseZ, double x, double z, bool burst, int type,
                               out double vx, out double vy, out double vz)
         {
             double dx = x - (baseX + 0.5);
@@ -509,6 +538,7 @@ namespace CashflowReborn3D
             }
             double speed = burst ? 0.16 + burstRnd.NextDouble() * 0.10
                                  : 0.10 + burstRnd.NextDouble() * 0.08;
+            speed *= ParticleDrift(type);
             vx = dx / len * speed;
             vz = dz / len * speed;
             vy = 0.03 + burstRnd.NextDouble() * 0.05;
@@ -517,7 +547,7 @@ namespace CashflowReborn3D
         private void ResetSpark(Spark s, bool initial)
         {
             PlaceAroundCube(s.BaseX, s.BaseZ, out s.X, out s.Y, out s.Z);
-            SetDrift(s.BaseX, s.BaseZ, s.X, s.Z, false, out s.VX, out s.VY, out s.VZ);
+            SetDrift(s.BaseX, s.BaseZ, s.X, s.Z, false, s.Type, out s.VX, out s.VY, out s.VZ);
             s.MaxLife = 1.6 + burstRnd.NextDouble() * 1.0;
             s.Life = initial ? s.MaxLife * (0.15 + burstRnd.NextDouble() * 0.85) : s.MaxLife;
             s.Spin = burstRnd.NextDouble() * 360.0;
@@ -532,9 +562,10 @@ namespace CashflowReborn3D
             return Math.Max(0.0, Math.Min(appear, vanish));
         }
 
-        private Transform3DGroup BillboardTransform(double x, double y, double z, double spin)
+        private Transform3DGroup BillboardTransform(double x, double y, double z, double spin, double scale)
         {
             Transform3DGroup g = new Transform3DGroup();
+            g.Children.Add(new ScaleTransform3D(scale, scale, scale));
             g.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(1, 0, 0), phi - 90)));
             g.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 1, 0), theta)));
             g.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 0, 1), spin)));
@@ -554,8 +585,8 @@ namespace CashflowReborn3D
                     s.Y += s.VY * dt;
                     s.Z += s.VZ * dt;
                     s.Brush.Opacity = OpacityEnvelope(s.Life, s.MaxLife);
-                    s.Spin += 9.0 * dt;
-                    s.Visual.Transform = BillboardTransform(s.X, s.Y, s.Z, s.Spin);
+                    s.Spin += ParticleSpin(s.Type) * dt;
+                    s.Visual.Transform = BillboardTransform(s.X, s.Y, s.Z, s.Spin, ParticleScale(s.Type));
                 }
             }
 
@@ -591,12 +622,13 @@ namespace CashflowReborn3D
                 {
                     Visual = host,
                     Brush = spriteMat.Brush,
+                    Type = type,
                     Life = life,
                     MaxLife = life,
                     Spin = burstRnd.NextDouble() * 360.0
                 };
                 PlaceAroundCube(x, z, out p.X, out p.Y, out p.Z);
-                SetDrift(x, z, p.X, p.Z, true, out p.VX, out p.VY, out p.VZ);
+                SetDrift(x, z, p.X, p.Z, true, type, out p.VX, out p.VY, out p.VZ);
                 bursts.Add(p);
             }
         }
@@ -618,8 +650,8 @@ namespace CashflowReborn3D
                 p.Y += p.VY * dt;
                 p.Z += p.VZ * dt;
                 p.Brush.Opacity = OpacityEnvelope(p.Life, p.MaxLife);
-                p.Spin += 40.0 * dt;
-                p.Visual.Transform = BillboardTransform(p.X, p.Y, p.Z, p.Spin);
+                p.Spin += ParticleSpin(p.Type) * dt;
+                p.Visual.Transform = BillboardTransform(p.X, p.Y, p.Z, p.Spin, ParticleScale(p.Type));
             }
         }
 

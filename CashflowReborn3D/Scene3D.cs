@@ -42,6 +42,7 @@ namespace CashflowReborn3D
         {
             public ModelVisual3D Visual;
             public Brush Brush;
+            public int Type;
             public double X, Y, Z;
             public double VX, VY, VZ;
             public double Life;
