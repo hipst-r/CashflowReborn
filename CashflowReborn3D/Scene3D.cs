@@ -43,6 +43,7 @@ namespace CashflowReborn3D
             public ModelVisual3D Visual;
             public Brush Brush;
             public double X, Y, Z;
+            public double VX, VY, VZ;
             public double Life;
             public double MaxLife;
             public double Spin;
@@ -62,6 +63,7 @@ namespace CashflowReborn3D
             public Brush Brush;
             public double BaseX, BaseZ;
             public double X, Y, Z;
+            public double VX, VY, VZ;
             public double Life, MaxLife;
             public double Spin;
             public int Type;

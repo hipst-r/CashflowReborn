@@ -494,9 +494,30 @@ namespace CashflowReborn3D
             }
         }
 
+        private void SetDrift(double baseX, double baseZ, double x, double z, bool burst,
+                              out double vx, out double vy, out double vz)
+        {
+            double dx = x - (baseX + 0.5);
+            double dz = z - (baseZ + 0.5);
+            double len = Math.Sqrt(dx * dx + dz * dz);
+            if (len < 0.001)
+            {
+                dx = burstRnd.NextDouble() - 0.5;
+                dz = burstRnd.NextDouble() - 0.5;
+                len = Math.Sqrt(dx * dx + dz * dz);
+                if (len < 0.001) { dx = 1.0; dz = 0.0; len = 1.0; }
+            }
+            double speed = burst ? 0.16 + burstRnd.NextDouble() * 0.10
+                                 : 0.10 + burstRnd.NextDouble() * 0.08;
+            vx = dx / len * speed;
+            vz = dz / len * speed;
+            vy = 0.03 + burstRnd.NextDouble() * 0.05;
+        }
+
         private void ResetSpark(Spark s, bool initial)
         {
             PlaceAroundCube(s.BaseX, s.BaseZ, out s.X, out s.Y, out s.Z);
+            SetDrift(s.BaseX, s.BaseZ, s.X, s.Z, false, out s.VX, out s.VY, out s.VZ);
             s.MaxLife = 1.6 + burstRnd.NextDouble() * 1.0;
             s.Life = initial ? s.MaxLife * (0.15 + burstRnd.NextDouble() * 0.85) : s.MaxLife;
             s.Spin = burstRnd.NextDouble() * 360.0;
@@ -529,6 +550,9 @@ namespace CashflowReborn3D
                 {
                     s.Life -= dt;
                     if (s.Life <= 0) ResetSpark(s, false);
+                    s.X += s.VX * dt;
+                    s.Y += s.VY * dt;
+                    s.Z += s.VZ * dt;
                     s.Brush.Opacity = OpacityEnvelope(s.Life, s.MaxLife);
                     s.Spin += 9.0 * dt;
                     s.Visual.Transform = BillboardTransform(s.X, s.Y, s.Z, s.Spin);
@@ -572,6 +596,7 @@ namespace CashflowReborn3D
                     Spin = burstRnd.NextDouble() * 360.0
                 };
                 PlaceAroundCube(x, z, out p.X, out p.Y, out p.Z);
+                SetDrift(x, z, p.X, p.Z, true, out p.VX, out p.VY, out p.VZ);
                 bursts.Add(p);
             }
         }
@@ -589,6 +614,9 @@ namespace CashflowReborn3D
                     bursts.RemoveAt(i);
                     continue;
                 }
+                p.X += p.VX * dt;
+                p.Y += p.VY * dt;
+                p.Z += p.VZ * dt;
                 p.Brush.Opacity = OpacityEnvelope(p.Life, p.MaxLife);
                 p.Spin += 40.0 * dt;
                 p.Visual.Transform = BillboardTransform(p.X, p.Y, p.Z, p.Spin);
