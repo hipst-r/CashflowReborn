@@ -16,7 +16,7 @@ namespace CashflowReborn3D
         protected ModelVisual3D effectLayer;
         protected ModelVisual3D groundLayer;
         protected ModelVisual3D playerVisual;
-        protected ModelVisual3D playerShadowVisual;
+
         protected ModelVisual3D leftLegVisual;
         protected ModelVisual3D rightLegVisual;
         protected ModelVisual3D leftArmVisual;
@@ -53,7 +53,6 @@ namespace CashflowReborn3D
         private Transform3DGroup playerTransform;
         private AxisAngleRotation3D playerAxis;
         private TranslateTransform3D playerTranslate;
-        private TranslateTransform3D playerShadowTranslate;
         private Transform3DGroup leftLegTransform, rightLegTransform, leftArmTransform, rightArmTransform;
         private AxisAngleRotation3D leftLegAxis, rightLegAxis, leftArmAxis, rightArmAxis;
         private readonly Random burstRnd = new Random();
@@ -326,13 +325,6 @@ namespace CashflowReborn3D
 
         private void BuildPlayer()
         {
-            playerShadowVisual = new ModelVisual3D();
-            playerShadowTranslate = new TranslateTransform3D();
-            playerShadowVisual.Transform = playerShadowTranslate;
-            AddBox(playerShadowVisual, new Point3D(0, 0.07, 0), new Vector3D(1.05, 0.025, 1.05),
-                   Solid(Color.FromRgb(44, 78, 44), 0));
-            world.Children.Add(playerShadowVisual);
-
             playerVisual = new ModelVisual3D();
             world.Children.Add(playerVisual);
 

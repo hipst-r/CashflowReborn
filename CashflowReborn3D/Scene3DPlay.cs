@@ -28,12 +28,6 @@ namespace CashflowReborn3D
             playerTranslate.OffsetY = y;
             playerTranslate.OffsetZ = z;
 
-            if (playerShadowTranslate != null)
-            {
-                playerShadowTranslate.OffsetX = x;
-                playerShadowTranslate.OffsetZ = z;
-            }
-
             if (leftLegVisual != null && leftLegAxis != null)
             {
                 double amount = Math.Min(1.0, speed / 5.6);
@@ -67,11 +61,6 @@ namespace CashflowReborn3D
                 string cell = GameModel.Key(g.X, 0, g.Z);
                 Point3D c = new Point3D(g.X + 0.5, 0.5, g.Z + 0.5);
                 GenType t = GenTypes.Items[g.Type];
-
-                // Cheap opaque blob shadow keeps the cubes grounded without
-                // the transparency/depth-sorting problems of real shadows.
-                AddBox(genLayer, new Point3D(c.X, 0.072, c.Z), new Vector3D(1.08, 0.018, 1.08),
-                       Solid(Color.FromRgb(42, 76, 44), 0));
 
                 Color blockColor = g.Type >= 6 && g.Type < GenTypes.GlowByType.Length
                                    ? GenTypes.GlowByType[g.Type] : t.Color;
@@ -562,15 +551,37 @@ namespace CashflowReborn3D
             return Math.Max(0.0, Math.Min(appear, vanish));
         }
 
-        private Transform3DGroup BillboardTransform(double x, double y, double z, double spin, double scale)
+        private Transform3D BillboardTransform(double x, double y, double z, double spin, double scale)
         {
-            Transform3DGroup g = new Transform3DGroup();
-            g.Children.Add(new ScaleTransform3D(scale, scale, scale));
-            g.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(1, 0, 0), phi - 90)));
-            g.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 1, 0), theta)));
-            g.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 0, 1), spin)));
-            g.Children.Add(new TranslateTransform3D(x, y, z));
-            return g;
+            // Build the quad basis directly from the camera, identical to
+            // transform.rotation = Camera.main.transform.rotation in Unity.
+            Vector3D f = camera.LookDirection;
+            f.Normalize();
+            Vector3D up = camera.UpDirection;
+            up.Normalize();
+            Vector3D right = Vector3D.CrossProduct(f, up);
+            if (right.Length < 0.0001) right = new Vector3D(1, 0, 0);
+            right.Normalize();
+            up = Vector3D.CrossProduct(right, f);
+            up.Normalize();
+
+            double a = spin * Math.PI / 180.0;
+            double cs = Math.Cos(a);
+            double sn = Math.Sin(a);
+            Vector3D ax = (right * cs + up * sn) * scale;
+            Vector3D ay = (up * cs - right * sn) * scale;
+            Vector3D az = -f; // mesh normal +Z points straight at the camera
+
+            // Nudge the quad toward the camera so it never intersects the cube.
+            const double cameraOffset = 0.18;
+            Matrix3D m = Matrix3D.Identity;
+            m.M11 = ax.X; m.M21 = ax.Y; m.M31 = ax.Z;
+            m.M12 = ay.X; m.M22 = ay.Y; m.M32 = ay.Z;
+            m.M13 = az.X; m.M23 = az.Y; m.M33 = az.Z;
+            m.M14 = x + az.X * cameraOffset;
+            m.M24 = y + az.Y * cameraOffset;
+            m.M34 = z + az.Z * cameraOffset;
+            return new MatrixTransform3D(m);
         }
 
         public void UpdateGenEffects(double timeSeconds, double dt)
@@ -671,6 +682,8 @@ namespace CashflowReborn3D
         {
             if (placementPreview == null) return;
             if (!world.Children.Contains(placementPreview)) world.Children.Add(placementPreview);
+            // The generator cube is centred on the tile with AddBox(x + 0.5, ...).
+            // Use the same origin here, otherwise the preview drifts across tile lines.
             placementPreview.Transform = new TranslateTransform3D(x + 0.5, 0, z + 0.5);
         }
 
@@ -680,6 +693,76 @@ namespace CashflowReborn3D
             if (world.Children.Contains(placementPreview)) world.Children.Remove(placementPreview);
         }
 
+        public bool TryPickPlacement(Point point, out int tx, out int tz)
+        {
+            tx = -1;
+            tz = -1;
+            if (viewport == null) return false;
+
+            GeometryModel3D hitModel = null;
+            MeshGeometry3D hitMesh = null;
+            Point3D hitPoint = new Point3D();
+            int i1 = 0, i2 = 0, i3 = 0;
+            double bestDistance = double.MaxValue;
+
+            VisualTreeHelper.HitTest(
+                viewport,
+                null,
+                delegate(HitTestResult result)
+                {
+                    RayMeshGeometry3DHitTestResult mr = result as RayMeshGeometry3DHitTestResult;
+                    if (mr == null) return HitTestResultBehavior.Continue;
+                    GeometryModel3D gm = mr.ModelHit as GeometryModel3D;
+                    if (gm == null || !modelToCell.ContainsKey(gm)) return HitTestResultBehavior.Continue;
+                    if (mr.DistanceToRayOrigin >= bestDistance) return HitTestResultBehavior.Continue;
+                    bestDistance = mr.DistanceToRayOrigin;
+                    hitModel = gm;
+                    hitMesh = mr.MeshHit;
+                    hitPoint = mr.PointHit;
+                    i1 = mr.VertexIndex1;
+                    i2 = mr.VertexIndex2;
+                    i3 = mr.VertexIndex3;
+                    return HitTestResultBehavior.Continue;
+                },
+                new PointHitTestParameters(point));
+
+            if (hitModel != null && hitMesh != null &&
+                i1 >= 0 && i2 >= 0 && i3 >= 0 &&
+                i1 < hitMesh.Positions.Count && i2 < hitMesh.Positions.Count && i3 < hitMesh.Positions.Count)
+            {
+                Transform3D tr = hitModel.Transform;
+                Point3D v1 = tr == null ? hitMesh.Positions[i1] : tr.Transform(hitMesh.Positions[i1]);
+                Point3D v2 = tr == null ? hitMesh.Positions[i2] : tr.Transform(hitMesh.Positions[i2]);
+                Point3D v3 = tr == null ? hitMesh.Positions[i3] : tr.Transform(hitMesh.Positions[i3]);
+
+                Vector3D normal = Vector3D.CrossProduct(v2 - v1, v3 - v1);
+                if (normal.LengthSquared < 1e-12) return false;
+                normal.Normalize();
+
+                string cell;
+                if (!modelToCell.TryGetValue(hitModel, out cell)) return false;
+                string[] parts = cell.Split(',');
+                int gx = int.Parse(parts[0], CultureInfo.InvariantCulture);
+                int gz = int.Parse(parts[2], CultureInfo.InvariantCulture);
+
+                // Point the normal out of the cube regardless of triangle winding.
+                Vector3D outward = hitPoint - new Point3D(gx + 0.5, 0.5, gz + 0.5);
+                if (Vector3D.DotProduct(normal, outward) < 0) normal = -normal;
+
+                // A top/bottom face has no ground-level neighbour, so no preview.
+                if (Math.Abs(normal.Y) >= Math.Abs(normal.X) && Math.Abs(normal.Y) >= Math.Abs(normal.Z))
+                    return false;
+
+                if (Math.Abs(normal.X) >= Math.Abs(normal.Z))
+                    tx = gx + (normal.X > 0 ? 1 : -1);
+                else
+                    tz = gz + (normal.Z > 0 ? 1 : -1);
+
+                return tx >= 0 && tx < GameModel.Size && tz >= 0 && tz < GameModel.Size;
+            }
+
+            return TryPickGround(point, out tx, out tz);
+        }
         public bool TryPickGround(Point point, out int tx, out int tz)
         {
             tx = -1;

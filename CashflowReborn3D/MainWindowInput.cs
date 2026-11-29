@@ -15,8 +15,8 @@ namespace CashflowReborn3D
         private const double JumpSpeed = 9.38083151964686;
         // Top of the generator cap plus the note slab resting on it.
         private const double GenTop = 1.10;
-        // The player shadow is 1.05 x 1.05; it doubles as the foot hitbox.
-        private const double ShadowHalf = 0.525;
+        // The player footprint is 1.05 x 1.05; it doubles as the foot hitbox.
+        private const double FootHalf = 0.525;
 
         private bool Typing()
         {
@@ -137,7 +137,7 @@ namespace CashflowReborn3D
             if (placing && !dragging)
             {
                 int tx, tz;
-                if (scene.TryPickGround(p, out tx, out tz) && !model.HasGen(tx, tz)) scene.ShowPlacement(tx, tz);
+                if (scene.TryPickPlacement(p, out tx, out tz) && !model.HasGen(tx, tz)) scene.ShowPlacement(tx, tz);
                 else scene.HidePlacement();
                 return;
             }
@@ -252,7 +252,7 @@ namespace CashflowReborn3D
             if (placing && !dragging && hasMouse)
             {
                 int tx, tz;
-                if (scene.TryPickGround(lastMouse, out tx, out tz) && !model.HasGen(tx, tz))
+                if (scene.TryPickPlacement(lastMouse, out tx, out tz) && !model.HasGen(tx, tz))
                     scene.ShowPlacement(tx, tz);
                 else
                     scene.HidePlacement();
@@ -330,7 +330,7 @@ namespace CashflowReborn3D
 
         private void UpdateVertical(double dt)
         {
-            Gen3D under = GenUnderShadow();
+            Gen3D under = GenUnderFoot();
             if (grounded)
             {
                 // Walking off a generator makes the player fall back to earth.
@@ -391,8 +391,8 @@ namespace CashflowReborn3D
             return model.HasGen(cx, cz);
         }
 
-        // The 1.05 x 1.05 player shadow is used as the foot hitbox.
-        private Gen3D GenUnderShadow()
+        // The 1.05 x 1.05 player footprint is used as the foot hitbox.
+        private Gen3D GenUnderFoot()
         {
             if (model == null) return null;
             Gen3D best = null;
@@ -401,8 +401,8 @@ namespace CashflowReborn3D
             {
                 double minX = g.X, maxX = g.X + 1.0;
                 double minZ = g.Z, maxZ = g.Z + 1.0;
-                if (playerX + ShadowHalf < minX || playerX - ShadowHalf > maxX) continue;
-                if (playerZ + ShadowHalf < minZ || playerZ - ShadowHalf > maxZ) continue;
+                if (playerX + FootHalf < minX || playerX - FootHalf > maxX) continue;
+                if (playerZ + FootHalf < minZ || playerZ - FootHalf > maxZ) continue;
 
                 double dx = g.X + 0.5 - playerX;
                 double dz = g.Z + 0.5 - playerZ;
@@ -419,7 +419,7 @@ namespace CashflowReborn3D
         private void CollectUnderFoot()
         {
             if (!grounded || playerY < GenTop - 0.05 || model == null || scene == null) return;
-            Gen3D g = GenUnderShadow();
+            Gen3D g = GenUnderFoot();
             if (g == null) return;
 
             double got = model.Collect(g.X, g.Z);
@@ -494,7 +494,7 @@ namespace CashflowReborn3D
         {
             if (model == null || scene == null) return;
             int tx, tz;
-            if (!scene.TryPickGround(point, out tx, out tz))
+            if (!scene.TryPickPlacement(point, out tx, out tz))
             {
                 ShowToast(Loc.T("Кликни по карте", "Click on the map"), Color.FromRgb(190, 210, 230));
                 return;
