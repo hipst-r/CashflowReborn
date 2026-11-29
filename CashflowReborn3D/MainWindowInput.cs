@@ -17,6 +17,10 @@ namespace CashflowReborn3D
         private const double GenTop = 1.10;
         // The player footprint is 1.05 x 1.05; it doubles as the foot hitbox.
         private const double FootHalf = 0.525;
+        // The cell currently shown by the placement preview. Clicking uses this
+        // exact cell so the generator lands where the cursor saw the preview.
+        private int previewX = -1;
+        private int previewZ = -1;
 
         private bool Typing()
         {
@@ -137,8 +141,18 @@ namespace CashflowReborn3D
             if (placing && !dragging)
             {
                 int tx, tz;
-                if (scene.TryPickPlacement(p, out tx, out tz) && !model.HasGen(tx, tz)) scene.ShowPlacement(tx, tz);
-                else scene.HidePlacement();
+                if (scene.TryPickPlacement(p, out tx, out tz) && !model.HasGen(tx, tz))
+                {
+                    scene.ShowPlacement(tx, tz);
+                    previewX = tx;
+                    previewZ = tz;
+                }
+                else
+                {
+                    scene.HidePlacement();
+                    previewX = -1;
+                    previewZ = -1;
+                }
                 return;
             }
             if (!dragging) return;
@@ -249,13 +263,22 @@ namespace CashflowReborn3D
             scene.UpdateNotes(model);
             scene.UpdateGenEffects(now.Ticks / 10000000.0, dt);
             scene.UpdateBursts(dt);
+
             if (placing && !dragging && hasMouse)
             {
                 int tx, tz;
                 if (scene.TryPickPlacement(lastMouse, out tx, out tz) && !model.HasGen(tx, tz))
+                {
                     scene.ShowPlacement(tx, tz);
+                    previewX = tx;
+                    previewZ = tz;
+                }
                 else
+                {
                     scene.HidePlacement();
+                    previewX = -1;
+                    previewZ = -1;
+                }
             }
 
             double logicDt = now.Subtract(lastLogic).TotalSeconds;
@@ -471,6 +494,8 @@ namespace CashflowReborn3D
                 return;
             }
             placing = true;
+            previewX = -1;
+            previewZ = -1;
             placingType = type;
             selectedType = type;
             AudioFx.Play("click");
@@ -485,6 +510,8 @@ namespace CashflowReborn3D
         {
             if (!placing) return;
             placing = false;
+            previewX = -1;
+            previewZ = -1;
             if (scene != null) scene.HidePlacement();
             AudioFx.Play("click");
             ShowToast(Loc.T("Установка отменена", "Placement cancelled"), Color.FromRgb(190, 210, 230));
@@ -494,7 +521,12 @@ namespace CashflowReborn3D
         {
             if (model == null || scene == null) return;
             int tx, tz;
-            if (!scene.TryPickPlacement(point, out tx, out tz))
+            if (previewX >= 0 && previewZ >= 0 && !model.HasGen(previewX, previewZ))
+            {
+                tx = previewX;
+                tz = previewZ;
+            }
+            else if (!scene.TryPickPlacement(point, out tx, out tz))
             {
                 ShowToast(Loc.T("Кликни по карте", "Click on the map"), Color.FromRgb(190, 210, 230));
                 return;
@@ -503,11 +535,15 @@ namespace CashflowReborn3D
             {
                 ShowToast(Loc.T("Здесь уже стоит генератор", "A generator already stands here"), Color.FromRgb(255, 150, 130));
                 scene.HidePlacement();
+                previewX = -1;
+                previewZ = -1;
                 return;
             }
             if (model.Place(tx, 0, tz, placingType))
             {
                 scene.HidePlacement();
+                previewX = -1;
+                previewZ = -1;
                 int left = model.InvCount(placingType);
                 bool canContinue = left > 0 && model.PlacedCount() < model.MaxGens();
                 placing = canContinue;

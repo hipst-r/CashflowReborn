@@ -693,6 +693,7 @@ namespace CashflowReborn3D
             if (world.Children.Contains(placementPreview)) world.Children.Remove(placementPreview);
         }
 
+
         public bool TryPickPlacement(Point point, out int tx, out int tz)
         {
             tx = -1;
@@ -749,19 +750,39 @@ namespace CashflowReborn3D
                 Vector3D outward = hitPoint - new Point3D(gx + 0.5, 0.5, gz + 0.5);
                 if (Vector3D.DotProduct(normal, outward) < 0) normal = -normal;
 
-                // A top/bottom face has no ground-level neighbour, so no preview.
-                if (Math.Abs(normal.Y) >= Math.Abs(normal.X) && Math.Abs(normal.Y) >= Math.Abs(normal.Z))
-                    return false;
+                int stepX = 0, stepZ = 0;
+                if (Math.Abs(normal.X) >= Math.Abs(normal.Z) && Math.Abs(normal.Y) < Math.Abs(normal.X))
+                    stepX = normal.X > 0 ? 1 : -1;
+                else if (Math.Abs(normal.Y) < Math.Abs(normal.Z))
+                    stepZ = normal.Z > 0 ? 1 : -1;
 
-                if (Math.Abs(normal.X) >= Math.Abs(normal.Z))
-                    tx = gx + (normal.X > 0 ? 1 : -1);
-                else
-                    tz = gz + (normal.Z > 0 ? 1 : -1);
+                // Authoritative face check: pick the cube plane the hit point
+                // actually lies on. This survives any winding/transform quirk.
+                const double half = 0.48;
+                double cx = gx + 0.5, cy = 0.5, cz = gz + 0.5;
+                double[] faceDist = new double[]
+                {
+                    Math.Abs(hitPoint.X - (cx - half)), Math.Abs(hitPoint.X - (cx + half)),
+                    Math.Abs(hitPoint.Y - (cy - half)), Math.Abs(hitPoint.Y - (cy + half)),
+                    Math.Abs(hitPoint.Z - (cz - half)), Math.Abs(hitPoint.Z - (cz + half))
+                };
+                int face = 0;
+                for (int i = 1; i < faceDist.Length; i++)
+                    if (faceDist[i] < faceDist[face]) face = i;
 
+                if (face == 2 || face == 3) return false; // top/bottom: no ground-level neighbour
+                if (face == 0) stepX = -1;
+                else if (face == 1) stepX = 1;
+                else if (face == 4) stepZ = -1;
+                else if (face == 5) stepZ = 1;
+
+                tx = gx + stepX;
+                tz = gz + stepZ;
                 return tx >= 0 && tx < GameModel.Size && tz >= 0 && tz < GameModel.Size;
             }
 
             return TryPickGround(point, out tx, out tz);
+
         }
         public bool TryPickGround(Point point, out int tx, out int tz)
         {
